@@ -1,0 +1,304 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Interactive SKU Management</title>
+    <style>
+        body {
+            font-family: 'Poppins', sans-serif;
+            background: linear-gradient(135deg, #e3f2fd, #ffffff);
+            margin: 0;
+            padding: 40px;
+            color: #333;
+        }
+
+        h2 {
+            text-align: center;
+            color: #0d47a1;
+            margin-bottom: 10px;
+            font-size: 28px;
+        }
+
+        .subtitle {
+            text-align: center;
+            color: #666;
+            font-size: 14px;
+            margin-bottom: 25px;
+        }
+
+        .controls {
+            text-align: center;
+            margin-bottom: 20px;
+        }
+
+        .controls input {
+            padding: 8px 14px;
+            border-radius: 6px;
+            border: 1px solid #90caf9;
+            width: 240px;
+            font-size: 14px;
+            transition: box-shadow 0.2s ease;
+        }
+
+        .controls input:focus {
+            outline: none;
+            box-shadow: 0 0 8px #64b5f6;
+        }
+
+        .table-container {
+            overflow-x: auto;
+            border-radius: 10px;
+            background: white;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+            animation: fadeIn 0.5s ease;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+
+        thead {
+            background: linear-gradient(90deg, #1976d2, #2196f3);
+            color: white;
+            position: sticky;
+            top: 0;
+            z-index: 10;
+        }
+
+        th, td {
+            padding: 12px 10px;
+            text-align: center;
+            border-bottom: 1px solid #eee;
+            font-size: 15px;
+        }
+
+        tr:hover {
+            background-color: #e3f2fd;
+            cursor: pointer;
+            transition: background-color 0.3s;
+        }
+
+        tr.selected {
+            background-color: #bbdefb !important;
+        }
+
+        tr.invalid {
+            background-color: #ffebee !important;
+            transition: background-color 0.4s ease;
+        }
+
+        td[contenteditable="true"] {
+            background-color: #fffde7;
+            cursor: text;
+            border-radius: 4px;
+        }
+
+        td[contenteditable="true"]:focus {
+            background-color: #fff8e1;
+            outline: 2px solid #ffca28;
+        }
+
+        button {
+            display: block;
+            margin: 25px auto;
+            padding: 12px 28px;
+            border: none;
+            background: linear-gradient(90deg, #1976d2, #42a5f5);
+            color: white;
+            cursor: pointer;
+            border-radius: 8px;
+            font-size: 16px;
+            font-weight: bold;
+            transition: all 0.3s ease;
+            box-shadow: 0 3px 10px rgba(25,118,210,0.3);
+        }
+
+        button:hover {
+            background: linear-gradient(90deg, #0d47a1, #1976d2);
+            transform: translateY(-2px);
+        }
+
+        footer {
+            text-align: center;
+            margin-top: 30px;
+            color: #777;
+            font-size: 13px;
+        }
+
+        .toast {
+            position: fixed;
+            bottom: 20px;
+            right: 20px;
+            background: #43a047;
+            color: white;
+            padding: 12px 20px;
+            border-radius: 6px;
+            display: none;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.2);
+            animation: fadeIn 0.4s ease;
+        }
+
+        .reason {
+            font-size: 13px;
+            color: #d32f2f;
+        }
+    </style>
+</head>
+<body>
+    <h2>📊 Interactive SKU Management</h2>
+    <p class="subtitle">Click any cell to edit. Invalid rows turn red with reasons below. Search, validate, and submit sorted by priority 🚀</p>
+
+    <div class="controls">
+        <input type="text" id="searchBox" placeholder="🔍 Search SKU Code or Size...">
+    </div>
+
+    <form id="skuForm" action="{% url 'get_rccp_plan' %}" method="post">
+        {% csrf_token %}
+        <div class="table-container fade">
+            <table id="skuTable">
+                <thead>
+                    <tr>
+                        <th>SKU Code</th>
+                        <th>SKU Size</th>
+                        <th>Inch</th>
+                        <th>QTY</th>
+                        <th>Priority</th>
+                        <th>Status</th>
+                        <th>Reason</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for row in data %}
+                    <tr class="{% if row.invalid %}invalid{% endif %}">
+                        <td contenteditable="true">{{ row.sku_code }}</td>
+                        <td contenteditable="true">{{ row.sku_size }}</td>
+                        <td contenteditable="true">{{ row.Inch }}</td>
+                        <td contenteditable="true">{{ row.sku_qty }}</td>
+                        <td contenteditable="true">{{ row.sku_priority }}</td>
+                        <td>{% if row.invalid %}❌ Invalid{% else %}✅ Valid{% endif %}</td>
+                        <td class="reason">{{ row.reason }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+
+        <button type="button" onclick="saveTable()">RCCP PLAN</button>
+    </form>
+
+<!--    <div class="toast" id="toast">✅ Data submitted successfully (Sorted by Priority)!</div>-->
+
+    <footer>© {{ year|default:2025 }} SKU Data System | Designed for a better user experience 🌟</footer>
+
+    <script>
+        // Row selection
+        document.querySelectorAll("#skuTable tbody tr").forEach(row => {
+            row.addEventListener("click", () => {
+                document.querySelectorAll("#skuTable tbody tr").forEach(r => r.classList.remove("selected"));
+                row.classList.add("selected");
+            });
+        });
+
+        // Live Validation
+        document.querySelectorAll('#skuTable td[contenteditable="true"]').forEach(cell => {
+            cell.addEventListener("input", () => {
+                const row = cell.parentElement;
+                const cols = row.querySelectorAll("td");
+                const code = cols[0].innerText.trim();
+                const qty = cols[3].innerText.trim();
+                const statusCell = cols[5];
+                const reasonCell = cols[6];
+                let invalid = false;
+                let reasons = [];
+
+                if (!code) { invalid = true; reasons.push("Missing SKU Code"); }
+                if (isNaN(qty) || qty === "") { invalid = true; reasons.push("Invalid QTY"); }
+
+                if (invalid) {
+                    row.classList.add("invalid");
+                    statusCell.innerText = "❌ Invalid";
+                    reasonCell.innerText = reasons.join(", ");
+                } else {
+                    row.classList.remove("invalid");
+                    statusCell.innerText = "✅ Valid";
+                    reasonCell.innerText = "";
+                }
+            });
+        });
+
+        // Search Filter
+        document.getElementById("searchBox").addEventListener("keyup", function() {
+            const filter = this.value.toLowerCase();
+            const rows = document.querySelectorAll("#skuTable tbody tr");
+            rows.forEach(row => {
+                const text = row.innerText.toLowerCase();
+                row.style.display = text.includes(filter) ? "" : "none";
+            });
+        });
+
+        // ✅ Save Table (Sort by Priority before POST)
+        function saveTable() {
+            const form = document.getElementById("skuForm");
+            const tableBody = document.querySelector("#skuTable tbody");
+            const rows = Array.from(tableBody.querySelectorAll("tr"));
+
+            // Sort by priority column (index 4)
+            rows.sort((a, b) => {
+                const aVal = parseInt(a.children[4].innerText.trim()) || 9999;
+                const bVal = parseInt(b.children[4].innerText.trim()) || 9999;
+                return aVal - bVal;
+            });
+
+            // Re-append sorted rows
+            rows.forEach(row => tableBody.appendChild(row));
+
+            // Clear old hidden inputs
+            document.querySelectorAll(".hiddenInput").forEach(el => el.remove());
+
+            // Generate hidden inputs
+            rows.forEach((row, index) => {
+                const cols = row.querySelectorAll("td");
+                const inputs = [
+                    { name: `data-${index}-sku_code`, value: cols[0].innerText.trim() },
+                    { name: `data-${index}-sku_size`, value: cols[1].innerText.trim() },
+                    { name: `data-${index}-Inch`, value: cols[2].innerText.trim() },
+                    { name: `data-${index}-sku_qty`, value: cols[3].innerText.trim() },
+                    { name: `data-${index}-sku_priority`, value: cols[4].innerText.trim() },
+                    { name: `data-${index}-invalid`, value: row.classList.contains("invalid") ? "True" : "False" },
+                    { name: `data-${index}-reason`, value: cols[6].innerText.trim() }
+                ];
+
+                inputs.forEach(item => {
+                    const input = document.createElement("input");
+                    input.type = "hidden";
+                    input.name = item.name;
+                    input.value = item.value;
+                    input.classList.add("hiddenInput");
+                    form.appendChild(input);
+                });
+            });
+
+            // ✅ Visual feedback before submission
+            rows.forEach((row, i) => {
+                row.style.transition = "background 0.3s";
+                row.style.background = "#c8e6c9";
+                setTimeout(() => (row.style.background = ""), 600 + i * 20);
+            });
+
+            // Submit form
+            setTimeout(() => {
+                form.submit();
+                const toast = document.getElementById("toast");
+                toast.style.display = "block";
+                setTimeout(() => toast.style.display = "none", 3000);
+            }, 1000);
+        }
+    </script>
+</body>
+</html>
